@@ -1,0 +1,86 @@
+/**
+ * Waline 自定义后台入口
+ * 1) 隐藏后台登录页 twitter / facebook 登录图标（只留 github / weibo / qq）
+ * 2) 左上角品牌：自定义图标（往来对话 SVG）+ 文字 tink'say
+ *
+ * 放置位置：Waline 服务端项目根目录（与 index.cjs 同级）
+ * 生效方式：配合 vercel.json 把 /ui 与 /ui/(.*) 重写到本文件后重新部署
+ */
+
+const BRAND_LOGO =
+  'data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27 fill=%27none%27 stroke=%27%2327ae60%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M4 4h15a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-7l-5 4v-4H4a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3Z%27/%3E%3Cpath d=%27M19 15h9a3 3 0 0 1 3 3v4a3 3 0 0 1-3 3h-2l-4 3v-3h-3a3 3 0 0 1-3-3v-4a3 3 0 0 1 3-3Z%27/%3E%3C/svg%3E';
+const BRAND_TEXT = "tink'say";
+
+module.exports = async (req, res) => {
+  const host = req.headers.host || '';
+  const serverURL =
+    (process.env.SERVER_URL || 'https://' + host).replace(/\/+$/, '') + '/api/';
+
+  res.setHeader('Content-Type', 'text/html');
+  res.status(200).send(`<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>tink'say</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+</head>
+<body>
+<script>
+window.SITE_URL = ${JSON.stringify(process.env.SITE_URL || '')};
+window.SITE_NAME = ${JSON.stringify(process.env.SITE_NAME || '')};
+window.recaptchaV3Key = ${JSON.stringify(process.env.RECAPTCHA_V3_KEY || null)};
+window.turnstileKey = ${JSON.stringify(process.env.TURNSTILE_KEY || null)};
+window.serverURL = ${JSON.stringify(serverURL)};
+
+window.oauthServices = [
+  { name: 'github' },
+  { name: 'weibo' },
+  { name: 'qq' }
+];
+window.__brandLogo = ${JSON.stringify(BRAND_LOGO)};
+window.__brandText = ${JSON.stringify(BRAND_TEXT)};
+</script>
+<script src="${process.env.WALINE_ADMIN_MODULE_ASSET_URL || '//unpkg.com/@waline/admin'}"></script>
+<script>
+(function () {
+  var LOGO = window.__brandLogo;
+  var TEXT = window.__brandText;
+
+  function applyBrand() {
+    var t = document.querySelector('.waline-brand-copy strong');
+    if (t && t.textContent !== TEXT) t.textContent = TEXT;
+
+    var m = document.querySelector('.waline-brand-mark');
+    if (!m) return;
+
+    if (LOGO) {
+      if (m.getAttribute('data-brand') !== '1') {
+        m.setAttribute('data-brand', '1');
+        m.style.display = '';
+        m.style.width = '28px';
+        m.style.height = '28px';
+        m.style.alignItems = 'center';
+        m.style.justifyContent = 'center';
+        m.innerHTML =
+          '<img src="' + LOGO + '" alt="" style="width:100%;height:100%;object-fit:contain">';
+      }
+    } else if (m.style.display !== 'none') {
+      m.style.display = 'none';
+    }
+  }
+
+  applyBrand();
+  try {
+    new MutationObserver(applyBrand).observe(document.body, {
+      childList: true, subtree: true, characterData: true
+    });
+  } catch (e) {}
+  window.addEventListener('load', applyBrand);
+  setInterval(applyBrand, 1000);
+})();
+</script>
+</body>
+</html>`);
+
+  return res.end();
+};
