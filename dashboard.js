@@ -3,16 +3,82 @@
  * 1) 隐藏后台登录页 twitter / facebook 登录图标（只留 github / weibo / qq）
  * 2) 左上角品牌：自定义图标（往来对话 SVG）+ 文字 tink'say
  * 3) 清掉原版 logo 的伪元素 / 背景图，防止和自定义图标重叠
+ * 4) /ui/whoami：给博客提供登录态查询（隐藏 iframe 用）
  *
  * 放置位置：Waline 服务端项目根目录（与 index.cjs 同级）
  * 生效方式：配合 vercel.json 把 /ui 与 /ui/(.*) 重写到本文件后重新部署
  */
 
 const BRAND_LOGO =
-  'data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27 fill=%27none%27 stroke=%27%232c3e50%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M6 3h11a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-6l-4 3v-3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3Z%27/%3E%3Cpath d=%27M7 8h6M7 12h4%27/%3E%3Cpath d=%27M21 16h6a3 3 0 0 1 3 3v5a3 3 0 0 1-3 3h-3l-4 3v-3h-2a3 3 0 0 1-3-3v-5a3 3 0 0 1 3-3Z%27/%3E%3Cpath d=%27M19.5 21.5l2.5 2.5 4-4%27/%3E%3C/svg%3E';
+  'data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27 fill=%27none%27 stroke=%27%2327ae60%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M6 3h11a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-6l-4 3v-3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3Z%27/%3E%3Cpath d=%27M7 8h6M7 12h4%27/%3E%3Cpath d=%27M21 16h6a3 3 0 0 1 3 3v5a3 3 0 0 1-3 3h-3l-4 3v-3h-2a3 3 0 0 1-3-3v-5a3 3 0 0 1 3-3Z%27/%3E%3Cpath d=%27M19.5 21.5l2.5 2.5 4-4%27/%3E%3C/svg%3E';
 const BRAND_TEXT = "tink'say";
 
 module.exports = async (req, res) => {
+  const url = req.url || '';
+
+  /* 新增：博客左下角登录状态通过隐藏 iframe 来这里读 */
+  if (url.indexOf('whoami') !== -1) {
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.status(200).send(`<!doctype html>
+<html><head><meta charset="utf-8"><title>whoami</title></head><body>
+<script>
+(function () {
+  function post(user) {
+    try { parent.postMessage({ source: 'tink-waline-whoami', user: user || null }, '*'); }
+    catch (e) {}
+  }
+
+  function read() {
+    var u = null;
+    var keys = [];
+    try { keys = Object.keys(localStorage); } catch (e) {}
+    for (var i = 0; i < keys.length; i++) {
+      try {
+        var o = JSON.parse(localStorage.getItem(keys[i]));
+        if (o && typeof o === 'object' && (o.display_name || o.token || o.mailMd5 || o.nick)) {
+          u = o;
+          break;
+        }
+      } catch (e) {}
+    }
+    if (!u) { post(null); return; }
+    post({
+      display_name: u.display_name || u.nick || '',
+      avatar: u.avatar || '',
+      mailMd5: u.mailMd5 || u.md5 || '',
+      email: u.email || '',
+      type: u.type || '',
+      hasToken: !!u.token
+    });
+  }
+
+  read();
+  window.addEventListener('storage', read);
+
+  window.addEventListener('message', function (e) {
+    if (!e.data || typeof e.data !== 'object') return;
+    if (e.data.type === 'tink-waline-refresh') { read(); return; }
+    if (e.data.type === 'tink-waline-logout') {
+      try {
+        var ks = Object.keys(localStorage);
+        for (var i = 0; i < ks.length; i++) {
+          var o = null;
+          try { o = JSON.parse(localStorage.getItem(ks[i])); } catch (err) {}
+          if (o && typeof o === 'object' && (o.token || o.display_name || o.email)) {
+            localStorage.removeItem(ks[i]);
+          }
+        }
+      } catch (err) {}
+      post(null);
+    }
+  });
+})();
+</script>
+</body></html>`);
+    return res.end();
+  }
+
+  /* 原有后台逻辑 */
   const host = req.headers.host || '';
   const serverURL =
     (process.env.SERVER_URL || 'https://' + host).replace(/\/+$/, '') + '/api/';
