@@ -10,7 +10,7 @@
  */
 
 const BRAND_LOGO =
-  'data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27 fill=%27none%27 stroke=%27%2327ae60%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M6 3h11a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-6l-4 3v-3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3Z%27/%3E%3Cpath d=%27M7 8h6M7 12h4%27/%3E%3Cpath d=%27M21 16h6a3 3 0 0 1 3 3v5a3 3 0 0 1-3 3h-3l-4 3v-3h-2a3 3 0 0 1-3-3v-5a3 3 0 0 1 3-3Z%27/%3E%3Cpath d=%27M19.5 21.5l2.5 2.5 4-4%27/%3E%3C/svg%3E';
+  'data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27 fill=%27none%27 stroke=%27%232c3e50%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M6 3h11a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-6l-4 3v-3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3Z%27/%3E%3Cpath d=%27M7 8h6M7 12h4%27/%3E%3Cpath d=%27M21 16h6a3 3 0 0 1 3 3v5a3 3 0 0 1-3 3h-3l-4 3v-3h-2a3 3 0 0 1-3-3v-5a3 3 0 0 1 3-3Z%27/%3E%3Cpath d=%27M19.5 21.5l2.5 2.5 4-4%27/%3E%3C/svg%3E';
 const BRAND_TEXT = "tink'say";
 
 module.exports = async (req, res) => {
