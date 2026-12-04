@@ -118,7 +118,7 @@ module.exports = async (req, res) => {
 <html>
 <head>
 <meta charset="utf-8">
-<title>tink'say</title>
+<title>TK'blog</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 </head>
 <body>
