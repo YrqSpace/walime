@@ -3,7 +3,7 @@
  * 1) 隐藏后台登录页 twitter / facebook 登录图标（只留 github / weibo / qq）
  * 2) 左上角品牌：自定义图标（往来对话 SVG）+ 文字 tink'say
  * 3) 清掉原版 logo 的伪元素 / 背景图，防止和自定义图标重叠
- * 4) /ui/whoami：给博客提供登录态查询（隐藏 iframe 用）
+ * 4) /ui/whoami：给博客提供登录态查询（隐藏 iframe 用），带 /api/token 补全头像
  *
  * 放置位置：Waline 服务端项目根目录（与 index.cjs 同级）
  * 生效方式：配合 vercel.json 把 /ui 与 /ui/(.*) 重写到本文件后重新部署
@@ -16,7 +16,7 @@ const BRAND_TEXT = "tink'say";
 module.exports = async (req, res) => {
   const url = req.url || '';
 
-  /* 新增：博客左下角登录状态通过隐藏 iframe 来这里读 */
+  /* 博客左下角登录状态：隐藏 iframe 来这里读 */
   if (url.indexOf('whoami') !== -1) {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.status(200).send(`<!doctype html>
@@ -28,28 +28,50 @@ module.exports = async (req, res) => {
     catch (e) {}
   }
 
-  function read() {
-    var u = null;
+  function findSession() {
     var keys = [];
     try { keys = Object.keys(localStorage); } catch (e) {}
     for (var i = 0; i < keys.length; i++) {
-      try {
-        var o = JSON.parse(localStorage.getItem(keys[i]));
-        if (o && typeof o === 'object' && (o.display_name || o.token || o.mailMd5 || o.nick)) {
-          u = o;
-          break;
-        }
-      } catch (e) {}
+      var raw = localStorage.getItem(keys[i]);
+      if (!raw) continue;
+      var o = null;
+      try { o = JSON.parse(raw); } catch (e) {}
+      if (o && typeof o === 'object' && o.token) {
+        return { key: keys[i], data: o };
+      }
     }
-    if (!u) { post(null); return; }
-    post({
+    return null;
+  }
+
+  function normalize(u) {
+    if (!u) return null;
+    return {
       display_name: u.display_name || u.nick || '',
       avatar: u.avatar || '',
       mailMd5: u.mailMd5 || u.md5 || '',
       email: u.email || '',
-      type: u.type || '',
-      hasToken: !!u.token
-    });
+      type: u.type || ''
+    };
+  }
+
+  function read() {
+    var s = findSession();
+    if (!s) { post(null); return; }
+
+    /* 先用本地数据秒回一次，避免等待网络 */
+    post(normalize(s.data));
+
+    /* 再用 token 向服务端要权威用户信息，头像 / mailMd5 在这里 */
+    fetch('/api/token', {
+      method: 'GET',
+      headers: { 'Authorization': 'Bearer ' + s.data.token },
+      credentials: 'same-origin'
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (j && !j.errno && j.data) post(normalize(j.data));
+      })
+      .catch(function () {});
   }
 
   read();
@@ -59,16 +81,17 @@ module.exports = async (req, res) => {
     if (!e.data || typeof e.data !== 'object') return;
     if (e.data.type === 'tink-waline-refresh') { read(); return; }
     if (e.data.type === 'tink-waline-logout') {
-      try {
-        var ks = Object.keys(localStorage);
-        for (var i = 0; i < ks.length; i++) {
-          var o = null;
-          try { o = JSON.parse(localStorage.getItem(ks[i])); } catch (err) {}
-          if (o && typeof o === 'object' && (o.token || o.display_name || o.email)) {
-            localStorage.removeItem(ks[i]);
-          }
-        }
-      } catch (err) {}
+      var s = findSession();
+      if (s) {
+        try { localStorage.removeItem(s.key); } catch (err) {}
+        try {
+          fetch('/api/token', {
+            method: 'DELETE',
+            headers: { 'Authorization': 'Bearer ' + s.data.token },
+            credentials: 'same-origin'
+          });
+        } catch (err) {}
+      }
       post(null);
     }
   });
