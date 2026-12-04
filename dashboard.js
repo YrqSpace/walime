@@ -2,6 +2,7 @@
  * Waline 自定义后台入口
  * 1) 隐藏后台登录页 twitter / facebook 登录图标（只留 github / weibo / qq）
  * 2) 左上角品牌：自定义图标（往来对话 SVG）+ 文字 tink'say
+ * 3) 清掉原版 logo 的伪元素 / 背景图，防止和自定义图标重叠
  *
  * 放置位置：Waline 服务端项目根目录（与 index.cjs 同级）
  * 生效方式：配合 vercel.json 把 /ui 与 /ui/(.*) 重写到本文件后重新部署
@@ -46,6 +47,16 @@ window.__brandText = ${JSON.stringify(BRAND_TEXT)};
   var LOGO = window.__brandLogo;
   var TEXT = window.__brandText;
 
+  var st = document.createElement('style');
+  st.textContent =
+    '.waline-brand-mark::before,.waline-brand-mark::after,' +
+    '.waline-brand-link::before,.waline-brand-link::after,' +
+    '.waline-brand::before,.waline-brand::after{' +
+    'content:none!important;display:none!important;background-image:none!important}' +
+    '.waline-brand-mark{background-image:none!important}' +
+    '.waline-brand-mark>*:not(img){display:none!important}';
+  (document.head || document.documentElement).appendChild(st);
+
   function applyBrand() {
     var t = document.querySelector('.waline-brand-copy strong');
     if (t && t.textContent !== TEXT) t.textContent = TEXT;
@@ -54,6 +65,8 @@ window.__brandText = ${JSON.stringify(BRAND_TEXT)};
     if (!m) return;
 
     if (LOGO) {
+      m.style.setProperty('background-image', 'none', 'important');
+
       if (m.getAttribute('data-brand') !== '1') {
         m.setAttribute('data-brand', '1');
         m.style.display = '';
@@ -63,6 +76,17 @@ window.__brandText = ${JSON.stringify(BRAND_TEXT)};
         m.style.justifyContent = 'center';
         m.innerHTML =
           '<img src="' + LOGO + '" alt="" style="width:100%;height:100%;object-fit:contain">';
+      }
+
+      var list = m.querySelectorAll('img,svg');
+      for (var i = 0; i < list.length; i++) {
+        var el = list[i];
+        var src = el.getAttribute('src') || '';
+        var own =
+          el.tagName.toLowerCase() === 'img' &&
+          src.indexOf('data:image/svg+xml') === 0 &&
+          (src.indexOf('27ae60') !== -1 || src.indexOf('2c3e50') !== -1);
+        if (!own) el.style.setProperty('display', 'none', 'important');
       }
     } else if (m.style.display !== 'none') {
       m.style.display = 'none';
