@@ -14,7 +14,7 @@ const crypto = require('crypto');
 
 const BRAND_LOGO =
   'data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Cpath d=%27M16 1.5 29 9v14L16 30.5 3 23V9Z%27 fill=%27%232c3e50%27/%3E%3Cpath d=%27M10.5 11.2h11M16 11.2v11.6%27 stroke=%27%23fff%27 stroke-width=%273%27 stroke-linecap=%27round%27/%3E%3C/svg%3E';
-const BRAND_TEXT = "tink'say";
+const BRAND_TEXT = "TK'blog";
 
 module.exports = async (req, res) => {
   const url = req.url || '';
