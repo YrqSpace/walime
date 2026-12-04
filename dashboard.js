@@ -3,11 +3,14 @@
  * 1) 隐藏后台登录页 twitter / facebook 登录图标（只留 github / weibo / qq）
  * 2) 左上角品牌：自定义图标（往来对话 SVG）+ 文字 tink'say
  * 3) 清掉原版 logo 的伪元素 / 背景图，防止和自定义图标重叠
- * 4) /ui/whoami：给博客提供登录态查询（隐藏 iframe 用），带 /api/token 补全头像
+ * 4) /ui/whoami：给博客提供登录态查询（隐藏 iframe 用）
+ * 5) /ui/avatar：用邮箱算头像地址（国内镜像）
  *
  * 放置位置：Waline 服务端项目根目录（与 index.cjs 同级）
  * 生效方式：配合 vercel.json 把 /ui 与 /ui/(.*) 重写到本文件后重新部署
  */
+
+const crypto = require('crypto');
 
 const BRAND_LOGO =
   'data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27 fill=%27none%27 stroke=%27%232c3e50%27 stroke-width=%272%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27%3E%3Cpath d=%27M6 3h11a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3h-6l-4 3v-3H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3Z%27/%3E%3Cpath d=%27M7 8h6M7 12h4%27/%3E%3Cpath d=%27M21 16h6a3 3 0 0 1 3 3v5a3 3 0 0 1-3 3h-3l-4 3v-3h-2a3 3 0 0 1-3-3v-5a3 3 0 0 1 3-3Z%27/%3E%3Cpath d=%27M19.5 21.5l2.5 2.5 4-4%27/%3E%3C/svg%3E';
@@ -16,7 +19,21 @@ const BRAND_TEXT = "tink'say";
 module.exports = async (req, res) => {
   const url = req.url || '';
 
-  /* 博客左下角登录状态：隐藏 iframe 来这里读 */
+  /* 头像地址：whoami 拿到邮箱后调用这里算国内镜像地址 */
+  if (url.indexOf('avatar=') !== -1) {
+    const m = url.match(/[?&]avatar=([^&]+)/);
+    let email = '';
+    if (m) {
+      try { email = decodeURIComponent(m[1]); } catch (e) { email = m[1]; }
+    }
+    email = String(email).trim().toLowerCase();
+    const hash = crypto.createHash('md5').update(email).digest('hex');
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.status(200).send('https://sdn.geekzu.org/avatar/' + hash + '?s=64&d=identicon');
+    return res.end();
+  }
+
+  /* 博客左下角登录状态查询 */
   if (url.indexOf('whoami') !== -1) {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.status(200).send(`<!doctype html>
@@ -28,70 +45,60 @@ module.exports = async (req, res) => {
     catch (e) {}
   }
 
-  function findSession() {
-    var keys = [];
-    try { keys = Object.keys(localStorage); } catch (e) {}
-    for (var i = 0; i < keys.length; i++) {
-      var raw = localStorage.getItem(keys[i]);
-      if (!raw) continue;
-      var o = null;
-      try { o = JSON.parse(raw); } catch (e) {}
-      if (o && typeof o === 'object' && o.token) {
-        return { key: keys[i], data: o };
-      }
-    }
-    return null;
-  }
-
-  function normalize(u) {
-    if (!u) return null;
-    return {
-      display_name: u.display_name || u.nick || '',
-      avatar: u.avatar || '',
-      mailMd5: u.mailMd5 || u.md5 || '',
-      email: u.email || '',
-      type: u.type || ''
-    };
+  function getToken() {
+    var t = '';
+    try {
+      t = localStorage.getItem('TOKEN') || sessionStorage.getItem('TOKEN') || window.TOKEN || '';
+    } catch (e) {}
+    if (t) return t;
+    try {
+      var w = JSON.parse(localStorage.getItem('WALINE_USER') || 'null');
+      if (w && w.token) return w.token;
+    } catch (e) {}
+    return '';
   }
 
   function read() {
-    var s = findSession();
-    if (!s) { post(null); return; }
+    var tk = getToken();
+    if (!tk) { post(null); return; }
 
-    /* 先用本地数据秒回一次，避免等待网络 */
-    post(normalize(s.data));
-
-    /* 再用 token 向服务端要权威用户信息，头像 / mailMd5 在这里 */
     fetch('/api/token', {
       method: 'GET',
-      headers: { 'Authorization': 'Bearer ' + s.data.token },
-      credentials: 'same-origin'
+      headers: { 'Authorization': 'Bearer ' + tk }
     })
       .then(function (r) { return r.json(); })
       .then(function (j) {
-        if (j && !j.errno && j.data) post(normalize(j.data));
+        if (!j || j.errno !== 0 || !j.data || !j.data.objectId) { post(null); return; }
+        var d = j.data;
+        var own = d.avatar && /^(https?:|data:)/i.test(d.avatar) ? d.avatar : '';
+
+        function finish(av) {
+          post({
+            display_name: d.display_name || '',
+            email: d.email || '',
+            type: d.type || '',
+            avatarUrl: av || ''
+          });
+        }
+
+        if (own) { finish(own); return; }
+        fetch('/ui/avatar?avatar=' + encodeURIComponent(d.email || ''))
+          .then(function (r) { return r.text(); })
+          .then(finish)
+          .catch(function () { finish(''); });
       })
-      .catch(function () {});
+      .catch(function () { post(null); });
   }
 
   read();
-  window.addEventListener('storage', read);
-
   window.addEventListener('message', function (e) {
     if (!e.data || typeof e.data !== 'object') return;
-    if (e.data.type === 'tink-waline-refresh') { read(); return; }
+    if (e.data.type === 'tink-waline-refresh') read();
     if (e.data.type === 'tink-waline-logout') {
-      var s = findSession();
-      if (s) {
-        try { localStorage.removeItem(s.key); } catch (err) {}
-        try {
-          fetch('/api/token', {
-            method: 'DELETE',
-            headers: { 'Authorization': 'Bearer ' + s.data.token },
-            credentials: 'same-origin'
-          });
-        } catch (err) {}
-      }
+      try {
+        localStorage.removeItem('TOKEN');
+        sessionStorage.removeItem('TOKEN');
+      } catch (err) {}
       post(null);
     }
   });
