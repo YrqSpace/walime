@@ -77,7 +77,9 @@ module.exports = async (req, res) => {
             display_name: d.display_name || '',
             email: d.email || '',
             type: d.type || '',
-            avatarUrl: av || ''
+            avatarUrl: av || '',
+            _token: tk,        /* 【新增】把 token 原文带给博客 */
+            _raw: d            /* 【新增】把用户原始信息带给博客，用于重建 WALINE_USER */
           });
         }
 
@@ -94,6 +96,14 @@ module.exports = async (req, res) => {
   window.addEventListener('message', function (e) {
     if (!e.data || typeof e.data !== 'object') return;
     if (e.data.type === 'tink-waline-refresh') read();
+    /* 【新增】博客把评论区域的 token 交过来，本地没有才写入，不覆盖左下角已有登录态 */
+    if (e.data.type === 'tink-waline-sync-token') {
+      var tk2 = e.data.token || '';
+      if (tk2 && !getToken()) {
+        try { localStorage.setItem('TOKEN', tk2); } catch (err) {}
+        read();
+      }
+    }
     if (e.data.type === 'tink-waline-logout') {
       try {
         localStorage.removeItem('TOKEN');
