@@ -1,7 +1,7 @@
 /**
  * Waline 自定义后台入口
  * 1) 隐藏后台登录页 twitter / facebook 登录图标（只留 github / weibo / qq）
- * 2) 左上角品牌：自定义图标（往来对话 SVG）+ 文字 tink'say
+ * 2) 左上角品牌：自定义图标（往来对话 SVG）+ 文字 TK'blog
  * 3) 清掉原版 logo 的伪元素 / 背景图，防止和自定义图标重叠
  * 4) /ui/whoami：给博客提供登录态查询（隐藏 iframe 用）
  * 5) /ui/avatar：用邮箱算头像地址（国内镜像）
@@ -198,6 +198,27 @@ window.__brandText = ${JSON.stringify(BRAND_TEXT)};
   window.addEventListener('load', applyBrand);
   setInterval(applyBrand, 1000);
 })();
+
+/* 弹窗登录成功后通知博客并自动关闭 */
+if (window.opener) {
+  (function () {
+    var sent = false;
+    function check() {
+      var tk = '';
+      try {
+        tk = localStorage.getItem('TOKEN') || sessionStorage.getItem('TOKEN') || '';
+      } catch (e) {}
+      var p = (location.pathname || '').replace(/\/+$/, '');
+      if (!sent && tk && !/\/login$/.test(p)) {
+        sent = true;
+        try { window.opener.postMessage({ type: 'tink-waline-login-done' }, '*'); } catch (e) {}
+        setTimeout(function () { try { window.close(); } catch (e) {} }, 300);
+      }
+    }
+    setInterval(check, 500);
+    window.addEventListener('load', check);
+  })();
+}
 </script>
 </body>
 </html>`);
