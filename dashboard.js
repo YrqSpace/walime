@@ -108,6 +108,8 @@ module.exports = async (req, res) => {
       try {
         localStorage.removeItem('TOKEN');
         sessionStorage.removeItem('TOKEN');
+        localStorage.removeItem('WALINE_USER');   /* 【修复】断掉 WALINE_USER 兜底，防止自动登回 */
+        window.TOKEN = '';                        /* 【修复】同步清掉内存里的 token */
       } catch (err) {}
       post(null);
     }
