@@ -14,7 +14,6 @@
 const crypto = require('crypto');
 
 /* ============ 主题颜色：只改这里 ============ */
-/* 深色一套（默认）；想要浅色后台，把下面五个换成浅色系即可 */
 const THEME = {
   accent: '#34495e',   // 按钮底色，保持不动
   link:   '#8ab4f8',   // 链接文字，亮蓝，深底看得清
@@ -33,6 +32,7 @@ const BRAND_TEXT = "TK'blog";
 const THEME_CSS = `
 :root{
   --tk-accent:${THEME.accent};
+  --tk-link:${THEME.link};
   --tk-bg:${THEME.bg};
   --tk-card:${THEME.card};
   --tk-text:${THEME.text};
@@ -49,7 +49,7 @@ html,body,#app,.waline-wrapper,.wl-panel{
   background:var(--tk-bg)!important;
   color:var(--tk-text)!important;
 }
-a,a:visited{color:var(--tk-accent)!important}
+a,a:visited{color:var(--tk-link)!important}
 h1,h2,h3,h4,h5,h6,strong,label,.wl-title,.wl-header{color:var(--tk-text)!important}
 .wl-meta,.wl-secondary,p,small,.wl-count{color:var(--tk-muted)!important}
 input,textarea{
