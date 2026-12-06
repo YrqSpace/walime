@@ -290,7 +290,7 @@ if (window.opener) {
       var p = (location.pathname || '').replace(/\/+$/, '');
       if (!sent && tk && !/\/login$/.test(p)) {
         sent = true;
-        try { window.opener.postMessage({ type: 'tink-waline-login-done' }, '*'); } catch (e) {}
+        try { window.opener.postMessage({ type: 'tink-waline-login-done', token: tk }, '*'); } catch (e) {}
         setTimeout(function () { try { window.close(); } catch (e) {} }, 300);
       }
     }
