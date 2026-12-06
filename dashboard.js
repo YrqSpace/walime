@@ -3,7 +3,7 @@
  * 1) 隐藏后台登录页 twitter / facebook 登录图标（只留 github / weibo / qq）
  * 2) 左上角品牌：自定义图标（往来对话 SVG）+ 文字 TK'blog
  * 3) 清掉原版 logo 的伪元素 / 背景图，防止和自定义图标重叠
- * 4) /ui/whoami：给博客提供登录态查询（隐藏 iframe 用）
+ * 4) /ui/whoami：给博客提供登录态查询（隐藏 iframe 用，含 token 轮询兜底）
  * 5) /ui/avatar：用邮箱算头像地址（国内镜像）
  * 6) 后台登录页主题跟随博客配色（顶部 THEME 改色值）
  *
@@ -90,14 +90,20 @@ module.exports = async (req, res) => {
     return res.end();
   }
 
-  /* 博客左下角登录状态查询 */
+  /* 博客左下角登录状态查询（含 token 轮询兜底） */
   if (url.indexOf('whoami') !== -1) {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
     res.status(200).send(`<!doctype html>
 <html><head><meta charset="utf-8"><title>whoami</title></head><body>
 <script>
 (function () {
+  var lastTk = '__none__';
+  var lastSig = '__init__';
+
   function post(user) {
+    var sig = JSON.stringify(user || null);
+    if (sig === lastSig) return;
+    lastSig = sig;
     try { parent.postMessage({ source: 'tink-waline-whoami', user: user || null }, '*'); }
     catch (e) {}
   }
@@ -117,6 +123,8 @@ module.exports = async (req, res) => {
 
   function read() {
     var tk = getToken();
+    if (tk === lastTk) return;
+    lastTk = tk;
     if (!tk) { post(null); return; }
 
     fetch('/api/token', {
@@ -150,6 +158,8 @@ module.exports = async (req, res) => {
   }
 
   read();
+  setInterval(read, 2000);
+
   window.addEventListener('message', function (e) {
     if (!e.data || typeof e.data !== 'object') return;
     if (e.data.type === 'tink-waline-refresh') read();
