@@ -5,6 +5,7 @@
  * 3) 清掉原版 logo 的伪元素 / 背景图，防止和自定义图标重叠
  * 4) /ui/whoami：给博客提供登录态查询（隐藏 iframe 用）
  * 5) /ui/avatar：用邮箱算头像地址（国内镜像）
+ * 6) 后台登录页主题跟随博客配色（顶部 THEME 改色值）
  *
  * 放置位置：Waline 服务端项目根目录（与 index.cjs 同级）
  * 生效方式：配合 vercel.json 把 /ui 与 /ui/(.*) 重写到本文件后重新部署
@@ -12,9 +13,64 @@
 
 const crypto = require('crypto');
 
+/* ============ 主题颜色：只改这里 ============ */
+/* 深色一套（默认）；想要浅色后台，把下面五个换成浅色系即可 */
+const THEME = {
+  accent: '#34495e',   // 博客主色
+  bg:     '#303030',   // 博客暗色背景
+  card:   '#424242',   // 博客暗色卡片
+  text:   'rgba(255,255,255,.9)',
+  muted:  'rgba(255,255,255,.7)',
+  border: 'rgba(255,255,255,.12)',
+};
+
 const BRAND_LOGO =
   'data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Cpath d=%27M16 1.5 29 9v14L16 30.5 3 23V9Z%27 fill=%27%232c3e50%27/%3E%3Cpath d=%27M10.5 11.2h11M16 11.2v11.6%27 stroke=%27%23fff%27 stroke-width=%273%27 stroke-linecap=%27round%27/%3E%3C/svg%3E';
 const BRAND_TEXT = "TK'blog";
+
+/* ============ 后台主题 CSS（内联注入，先于 admin 脚本执行） ============ */
+const THEME_CSS = `
+:root{
+  --tk-accent:${THEME.accent};
+  --tk-bg:${THEME.bg};
+  --tk-card:${THEME.card};
+  --tk-text:${THEME.text};
+  --tk-muted:${THEME.muted};
+  --tk-border:${THEME.border};
+  --waline-theme-color:${THEME.accent};
+  --waline-active-color:${THEME.accent};
+  --waline-bg-color:${THEME.card};
+  --waline-bg-color-light:${THEME.bg};
+  --waline-color:${THEME.text};
+  --waline-border-color:${THEME.border};
+}
+html,body,#app,.waline-wrapper,.wl-panel{
+  background:var(--tk-bg)!important;
+  color:var(--tk-text)!important;
+}
+a,a:visited{color:var(--tk-accent)!important}
+h1,h2,h3,h4,h5,h6,strong,label,.wl-title,.wl-header{color:var(--tk-text)!important}
+.wl-meta,.wl-secondary,p,small,.wl-count{color:var(--tk-muted)!important}
+input,textarea{
+  background:var(--tk-card)!important;
+  color:var(--tk-text)!important;
+  border:1px solid var(--tk-border)!important;
+  border-radius:8px!important;
+  box-shadow:none!important;
+}
+input::placeholder,textarea::placeholder{color:var(--tk-muted)!important}
+button,.wl-btn,input[type="submit"]{
+  background:var(--tk-accent)!important;
+  color:#fff!important;
+  border:none!important;
+  border-radius:8px!important;
+}
+button:hover,.wl-btn:hover{filter:brightness(1.12)}
+.wl-card,.wl-comment,.wl-editor{
+  background:var(--tk-card)!important;
+  border-color:var(--tk-border)!important;
+}
+`;
 
 module.exports = async (req, res) => {
   const url = req.url || '';
@@ -78,8 +134,8 @@ module.exports = async (req, res) => {
             email: d.email || '',
             type: d.type || '',
             avatarUrl: av || '',
-            _token: tk,        /* 【新增】把 token 原文带给博客 */
-            _raw: d            /* 【新增】把用户原始信息带给博客，用于重建 WALINE_USER */
+            _token: tk,
+            _raw: d
           });
         }
 
@@ -96,7 +152,6 @@ module.exports = async (req, res) => {
   window.addEventListener('message', function (e) {
     if (!e.data || typeof e.data !== 'object') return;
     if (e.data.type === 'tink-waline-refresh') read();
-    /* 【新增】博客把评论区域的 token 交过来，本地没有才写入，不覆盖左下角已有登录态 */
     if (e.data.type === 'tink-waline-sync-token') {
       var tk2 = e.data.token || '';
       if (tk2 && !getToken()) {
@@ -108,8 +163,8 @@ module.exports = async (req, res) => {
       try {
         localStorage.removeItem('TOKEN');
         sessionStorage.removeItem('TOKEN');
-        localStorage.removeItem('WALINE_USER');   /* 【修复】断掉 WALINE_USER 兜底，防止自动登回 */
-        window.TOKEN = '';                        /* 【修复】同步清掉内存里的 token */
+        localStorage.removeItem('WALINE_USER');
+        window.TOKEN = '';
       } catch (err) {}
       post(null);
     }
@@ -132,6 +187,7 @@ module.exports = async (req, res) => {
 <meta charset="utf-8">
 <title>TK'blog</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<style id="tk-admin-theme">${THEME_CSS}</style>
 </head>
 <body>
 <script>
