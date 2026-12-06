@@ -282,16 +282,22 @@ window.__brandText = ${JSON.stringify(BRAND_TEXT)};
 if (window.opener) {
   (function () {
     var sent = false;
-    function check() {
-      var tk = '';
+    function getToken() {
+      var t = '';
+      try { t = localStorage.getItem('TOKEN') || sessionStorage.getItem('TOKEN') || window.TOKEN || ''; } catch (e) {}
+      if (t) return t;
       try {
-        tk = localStorage.getItem('TOKEN') || sessionStorage.getItem('TOKEN') || '';
+        var w = JSON.parse(localStorage.getItem('WALINE_USER') || 'null');
+        if (w && w.token) return w.token;
       } catch (e) {}
-      var p = (location.pathname || '').replace(/\/+$/, '');
-      if (!sent && tk && !/\/login$/.test(p)) {
+      return '';
+    }
+    function check() {
+      var tk = getToken();
+      if (!sent && tk) {
         sent = true;
         try { window.opener.postMessage({ type: 'tink-waline-login-done', token: tk }, '*'); } catch (e) {}
-        setTimeout(function () { try { window.close(); } catch (e) {} }, 300);
+        setTimeout(function () { try { window.close(); } catch (e) {} }, 600);
       }
     }
     setInterval(check, 500);
